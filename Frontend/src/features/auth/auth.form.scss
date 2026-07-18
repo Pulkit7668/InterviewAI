@@ -1,13 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
 :root {
   --bg: #080808;
   --card-bg: #0e0e0e;
@@ -22,12 +14,6 @@
   --font-mono: 'DM Mono', monospace;
 }
 
-body {
-  background-color: var(--bg);
-  font-family: var(--font-body);
-  color: var(--text-primary);
-}
-
 main {
   min-height: 100vh;
   width: 100vw;
@@ -36,24 +22,9 @@ main {
   justify-content: center;
   background-color: var(--bg);
   position: relative;
-  overflow: hidden;
 
-  /* ── Noise texture layer ── */
+  /* ── Grid overlay only ── */
   &::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.55;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 200px 200px;
-    mix-blend-mode: overlay;
-  }
-
-  /* ── Subtle grid ── */
-  &::after {
     content: '';
     position: fixed;
     inset: 0;
@@ -179,7 +150,7 @@ main {
       background: var(--input-bg);
       border: 1px solid var(--border);
       border-radius: 5px;
-      padding: 0.7rem 0.85rem 0.7rem 2.4rem;
+      padding: 0.7rem 2.4rem 0.7rem 2.4rem;
       color: var(--text-primary);
       font-family: var(--font-body);
       font-size: 0.875rem;
@@ -250,24 +221,20 @@ main {
   }
 
   .eye-icon {
-  position: absolute;
-  right: 0.85rem;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--text-subtle);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s;
+    position: absolute;
+    right: 0.85rem;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-subtle);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s;
 
-  &:hover {
-    color: #ffffff;
-  }
+    &:hover { color: #ffffff; }
 
-  svg {
-    pointer-events: none;
+    svg { pointer-events: none; }
   }
-}
 }

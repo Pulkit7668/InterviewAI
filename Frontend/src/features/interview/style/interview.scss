@@ -1,15 +1,16 @@
 @use "sass:color";
 
 // ── Shared Variables (matches home.scss theme) ────────────────────────────────
-$bg-page: #0a0a0a;
-$bg-card: #111111;
-$bg-panel: #161616;
-$bg-input: #1a1a1a;
-$border-color: #1f1f1f;
-$text-primary: #ffffff;
-$text-muted: #555555;
-$accent: #ffffff;
-$font-stack: 'DM Sans', sans-serif;
+$bg-page:       #080808;
+$bg-card:       #0e0e0e;
+$bg-panel:      #111111;
+$bg-input:      #0a0a0a;
+$border-color:  #1a1a1a;
+$text-primary:  #ffffff;
+$text-muted:    #4a4a4a;
+$accent:        #ffffff;
+$font-stack:    'DM Sans', sans-serif;
+$font-mono:     'DM Mono', monospace;
 
 // severity palette
 $severity-high: #ff4d4d;
