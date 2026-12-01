@@ -1,116 +1,152 @@
 # InterviewAI
 
-InterviewAI is a full-stack interview preparation app that helps a candidate prepare for a specific role. A user uploads a PDF resume, adds a short self-description, pastes a job description, and the app uses Gemini to generate a personalized interview report.
+> AI-powered interview preparation. Upload your resume, paste a job description, and get a personalised interview plan in seconds.
 
-The generated report includes a role match score, technical questions, behavioral questions, skill gaps, and a day-by-day preparation roadmap. From the report page, the user can also generate and download a tailored resume PDF.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?logo=node.js&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-2.5_Flash-4285F4?logo=google&logoColor=white)
+
+<!-- Add after deployment (only if the link works):
+**Live demo:** https://YOUR-FRONTEND.vercel.app
+-->
+
+## What it does
+
+1. You upload a **PDF resume**, write a short **self-description**, and paste the **job description**.
+2. The backend extracts the resume text and sends everything to **Gemini 2.5 Flash**.
+3. Gemini returns a structured report, which is saved to MongoDB and shown in the app:
+   - **Match score** (0-100) for the role
+   - **Technical questions** with the interviewer's intention and a model answer
+   - **Behavioral questions** with the same breakdown
+   - **Skill gaps** rated low / medium / high
+   - **Day-wise preparation roadmap**
+4. From any report you can **download a resume PDF tailored to that job description**.
+
+<!-- Add screenshots to docs/screenshots/ and uncomment:
+## Screenshots
+| Create plan | Interview report |
+| --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Report](docs/screenshots/report.png) |
+-->
 
 ## Features
 
-- User registration, login, logout, and protected routes
-- Cookie-based JWT authentication with token blacklist support
-- PDF resume upload and parsing
-- AI-generated interview report using `gemini-2.5-flash`
-- Technical and behavioral interview questions with answer guidance
-- Match score and skill gap analysis
-- Preparation roadmap for the target job
-- Saved interview reports per user
-- AI-generated tailored resume PDF download
-- React frontend with Vite, SCSS, React Router, and Axios
+- Register, login, logout and protected routes
+- Cookie-based JWT authentication with a token blacklist on logout
+- PDF upload (Multer, 3 MB limit) and text extraction (pdf-parse)
+- Structured JSON output from Gemini, with retry when the model returns a 503
+- Saved reports per user, reopened from "My Recent Interview Plans"
+- Tailored resume PDF generated from HTML with Puppeteer
 
-## Project Structure
+## Tech stack
 
-```text
-interview_ai/
-+-- Backend/
-|   +-- server.js
-|   +-- package.json
-|   +-- src/
-|       +-- app.js
-|       +-- config/
-|       +-- controllers/
-|       +-- middlewares/
-|       +-- models/
-|       +-- routes/
-|       +-- services/
-+-- Frontend/
-|   +-- package.json
-|   +-- vite.config.js
-|   +-- src/
-|       +-- app.route.jsx
-|       +-- features/
-|       +-- components/
-+-- DEPLOYMENT_CHECKLIST.md
-+-- README.md
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 19, Vite, React Router 7, Axios, SCSS, React Hot Toast |
+| Backend | Node.js, Express 5, Mongoose, JWT, bcryptjs, cookie-parser, CORS |
+| AI and files | Google GenAI SDK (`gemini-2.5-flash`), Multer, pdf-parse, Puppeteer, Zod |
+| Database | MongoDB (Atlas) |
+| Deployment | Vercel (frontend), Render (backend) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[User] --> FE[React + Vite]
+  FE -- "Axios + HTTP-only cookie" --> API[Express API]
+  API --> DB[(MongoDB)]
+  API -- "extract text" --> PP[pdf-parse]
+  API -- "prompt + JSON output" --> G[Gemini 2.5 Flash]
+  API -- "HTML to PDF" --> PU[Puppeteer]
 ```
 
-## Tech Stack
+### Design decisions
 
-### Backend
+- **Cookie auth instead of localStorage.** The JWT lives in an `httpOnly` cookie (`secure`, `sameSite: None` for the Vercel and Render split), so frontend JavaScript cannot read it.
+- **Token blacklist.** Logout stores the token in MongoDB and the auth middleware rejects it afterwards, so a stolen token stops working after logout.
+- **Structured AI output.** The prompt fixes the JSON shape and the request uses `responseMimeType: "application/json"`, so the response can be saved straight into the Mongoose schema.
+- **Retry on 503.** Gemini sometimes returns "model busy". The service retries up to 3 times with increasing delay before failing.
 
-- Node.js
-- Express 5
-- MongoDB with Mongoose
-- JWT and bcryptjs
-- Cookie parser and CORS
-- Multer for resume uploads
-- pdf-parse for PDF text extraction
-- Google GenAI SDK
-- Puppeteer for PDF generation
-
-### Frontend
-
-- React 19
-- Vite
-- React Router
-- Axios
-- SCSS
-- React Hot Toast
-
-## How It Works
-
-1. The user registers or logs in.
-2. The frontend stores authentication through an HTTP-only cookie set by the backend.
-3. The user submits a job description, self-description, and PDF resume.
-4. The backend extracts text from the PDF resume.
-5. Gemini generates a structured interview report.
-6. The report is saved in MongoDB and displayed in the app.
-7. The user can reopen previous reports or download a tailored resume PDF.
-
-## API Routes
+## API
 
 ### Auth
 
 | Method | Route | Description |
 | --- | --- | --- |
-| `POST` | `/api/auth/register` | Register a new user |
-| `POST` | `/api/auth/login` | Log in an existing user |
-| `GET` | `/api/auth/logout` | Log out and blacklist the current token |
-| `GET` | `/api/auth/get-me` | Get the currently authenticated user |
+| `POST` | `/api/auth/register` | Create an account and set the auth cookie |
+| `POST` | `/api/auth/login` | Log in and set the auth cookie |
+| `GET` | `/api/auth/logout` | Blacklist the token and clear the cookie |
+| `GET` | `/api/auth/get-me` | Return the logged-in user (protected) |
 
-### Interview
+### Interview (all protected)
 
 | Method | Route | Description |
 | --- | --- | --- |
-| `POST` | `/api/interview` | Generate a new interview report |
-| `GET` | `/api/interview` | Get all reports for the logged-in user |
-| `GET` | `/api/interview/report/:interviewId` | Get one report by ID |
+| `POST` | `/api/interview` | Upload resume (multipart) + job description, generate a report |
+| `GET` | `/api/interview` | List the user's reports |
+| `GET` | `/api/interview/report/:interviewId` | Get one report |
 | `POST` | `/api/interview/resume/pdf/:interviewReportId` | Generate and download a tailored resume PDF |
 
-## Environment Variables
+## Project structure
 
-### Backend
+```text
+InterviewAI/
+├── Backend/
+│   ├── server.js
+│   └── src/
+│       ├── app.js
+│       ├── config/          # MongoDB connection
+│       ├── controllers/     # auth + interview logic
+│       ├── middlewares/     # JWT auth, file upload
+│       ├── models/          # user, interviewReport, blacklist
+│       ├── routes/
+│       └── services/        # Gemini + Puppeteer
+└── Frontend/
+    └── src/
+        ├── app.route.jsx
+        ├── components/
+        └── features/
+            ├── auth/        # pages, context, hooks, API
+            └── interview/   # pages, context, hooks, API
+```
+
+## Run locally
+
+**Requirements:** Node.js 18+, a MongoDB connection string, and a [Google AI Studio](https://aistudio.google.com/) API key.
+
+```bash
+git clone https://github.com/Pulkit7668/InterviewAI.git
+cd InterviewAI
+```
+
+**Backend**
+
+```bash
+cd Backend
+npm install
+```
 
 Create `Backend/.env`:
 
 ```env
 MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
+JWT_SECRET=a_long_random_string
 GOOGLE_GENAI_API_KEY=your_google_genai_api_key
+FRONTEND_URL=http://localhost:5173
+# PORT=3000   (optional, defaults to 3000)
 ```
 
-The backend currently runs on port `3000`.
+```bash
+npm run dev
+```
 
-### Frontend
+**Frontend** (new terminal)
+
+```bash
+cd Frontend
+npm install
+```
 
 Create `Frontend/.env`:
 
@@ -118,92 +154,31 @@ Create `Frontend/.env`:
 VITE_API_URL=http://localhost:3000
 ```
 
-For production, set this to your deployed backend URL.
-
-## Local Development
-
-### 1. Install Backend Dependencies
-
-```bash
-cd Backend
-npm install
-```
-
-### 2. Start Backend
-
 ```bash
 npm run dev
 ```
 
-The backend starts at:
-
-```text
-http://localhost:3000
-```
-
-### 3. Install Frontend Dependencies
-
-Open a second terminal:
-
-```bash
-cd Frontend
-npm install
-```
-
-### 4. Start Frontend
-
-```bash
-npm run dev
-```
-
-The frontend starts at:
-
-```text
-http://localhost:5173
-```
+Open http://localhost:5173.
 
 ## Deployment
 
-The project is set up for a common split deployment:
+- **Backend on Render:** set `MONGO_URI`, `JWT_SECRET`, `GOOGLE_GENAI_API_KEY` and `FRONTEND_URL` (your Vercel URL).
+- **Frontend on Vercel:** set `VITE_API_URL` to the Render URL. `vercel.json` rewrites all routes to `index.html` for React Router.
+- Cookies are `secure`, so both sites must use HTTPS. See `DEPLOYMENT_CHECKLIST.md` for the cross-domain cookie and CORS checks.
 
-- Backend on Render
-- Frontend on Vercel
-- MongoDB on MongoDB Atlas
+## Known limitations
 
-Use `DEPLOYMENT_CHECKLIST.md` for deployment-specific cookie, CORS, and environment variable checks.
+- Backend tests are not written yet (the `test` script is a placeholder).
+- Only PDF resumes up to 3 MB are supported.
+- The Gemini response is parsed as JSON without schema validation, so a malformed response returns an error.
 
-Important production notes:
+## Roadmap
 
-- `VITE_API_URL` must point to the deployed backend.
-- The backend CORS origin must allow the deployed frontend URL.
-- Cookies require HTTPS in production when using `secure: true`.
-- The frontend and backend must both use credentials for cookie auth.
+- [ ] Unit and integration tests for the auth and interview routes
+- [ ] Validate the Gemini response with Zod before saving
+- [ ] Rate limiting on the report-generation route
+- [ ] DOCX resume support
 
-## Scripts
+## Author
 
-### Backend
-
-```bash
-npm run dev
-npm start
-```
-
-### Frontend
-
-```bash
-npm run dev
-npm run build
-npm run lint
-npm run preview
-```
-
-## Current Limitations
-
-- The backend test script is still a placeholder.
-- Resume uploads are limited to `3MB`.
-- Uploaded resumes must be PDF files from the frontend.
-- The backend port is hardcoded to `3000` in `Backend/server.js`.
-
-## License
-
-ISC
+**Pulkit Gautam** · [GitHub](https://github.com/Pulkit7668) · [LinkedIn](https://www.linkedin.com/in/pulkit-gautam-ab81a8267/) · pulkitpandit12345@gmail.com
